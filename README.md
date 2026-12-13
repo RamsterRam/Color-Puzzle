@@ -11,7 +11,7 @@ A color-based puzzle game where players navigate a board filled with mysterious 
 
 ## Play Online
 
-[Play Color Puzzle](YOUR-GITHUB-PAGES-LINK)
+https://ramsterram.github.io/Color-Puzzle/
 
 ## Features
 
