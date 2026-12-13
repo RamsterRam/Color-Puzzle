@@ -1,0 +1,629 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Puzzle</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            background: #10121c;
+            color: #f4f5ff;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 30px 15px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 1100px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin: 0;
+            letter-spacing: 2px;
+        }
+
+        h1 span { color: #8b7cff; }
+
+        .subtitle {
+            color: #858ba5;
+            margin-top: 8px;
+        }
+
+        .game-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 240px;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .panel {
+            background: #1b1e2d;
+            border: 1px solid #303449;
+            border-radius: 18px;
+            padding: 22px;
+            min-width: 0;
+        }
+
+        /* Board scrolling */
+
+        .board-viewport {
+            max-height: 650px;
+            overflow: auto;
+            padding: 10px;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-x pan-y;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(10, minmax(0, 1fr));
+            gap: 6px;
+            width: 100%;
+        }
+
+        .tile {
+            aspect-ratio: 1;
+            border-radius: 8px;
+            background: #34394e;
+            box-shadow: inset 0 0 12px #0003;
+            transition: transform 0.2s;
+            cursor: pointer;
+            min-width: 0;
+            position: relative;
+        }
+
+        .tile:hover { transform: scale(1.04); }
+
+        .purple { background: #8467ff; }
+        .blue { background: #388bff; }
+        .pink { background: #f05cae; }
+        .orange { background: #ff9c42; }
+        .green { background: #45cf91; }
+        .yellow { background: #f5d742; }
+        .red { background: #ed4545; }
+        .gray { background: #777d8c; }
+        .black { background: #08090d; }
+
+        /* Player marker: colored tile, white border, black center */
+
+        .tile.player::after {
+            content: "";
+            position: absolute;
+            width: 60%;
+            height: 60%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #10121c;
+            border: 2px solid white;
+            border-radius: 5px;
+            box-shadow: 0 0 10px white;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Side panel */
+
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .stat {
+            background: #25293b;
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .stat-label {
+            color: #9299b4;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 26px;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        .instructions {
+            color: #aab0c8;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .board-size-label {
+            display: block;
+            color: #aab0c8;
+            font-size: 13px;
+            margin: 18px 0 8px;
+        }
+
+        .board-size-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #41465f;
+            border-radius: 9px;
+            background: #25293b;
+            color: white;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .board-size-input:focus {
+            border-color: #8b7cff;
+            box-shadow: 0 0 0 2px #8b7cff33;
+        }
+
+        .start-button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 12px;
+            border: none;
+            border-radius: 10px;
+            background: #806bff;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s;
+        }
+
+        .start-button:hover {
+            background: #9685ff;
+            transform: translateY(-2px);
+        }
+
+        .game-message {
+            padding: 16px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 19px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            background: #25293b;
+            border: 1px solid #41465f;
+            animation: messageAppear 0.35s ease-out;
+        }
+
+        .game-message.neutral-message { color: #aab0c8; }
+
+        @keyframes messageAppear {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Victory */
+
+        .board.victory .tile {
+            animation: victoryPulse 1.2s ease-in-out infinite alternate;
+            animation-delay: calc(var(--tile-index) * 4ms);
+        }
+
+        @keyframes victoryPulse {
+            from { filter: brightness(1); transform: scale(1); }
+            to {
+                filter: brightness(1.8) hue-rotate(100deg);
+                transform: scale(0.94);
+            }
+        }
+
+        .win-overlay,
+        .death-overlay,
+        .minigame-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            background: #080910e8;
+            backdrop-filter: blur(9px);
+        }
+
+        .win-overlay {
+            z-index: 20;
+            animation: overlayAppear 0.6s ease-out;
+        }
+
+        .death-overlay {
+            z-index: 21;
+            animation: overlayAppear 0.5s ease-out;
+        }
+
+        .minigame-overlay {
+            z-index: 22;
+            background: #080910f2;
+        }
+
+        .win-overlay[hidden],
+        .death-overlay[hidden],
+        .minigame-overlay[hidden] {
+            display: none;
+        }
+
+        @keyframes overlayAppear {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Victory card */
+
+        .win-card {
+            width: 100%;
+            max-width: 440px;
+            padding: 45px 30px;
+            text-align: center;
+            border-radius: 22px;
+            border: 1px solid #8b7cff88;
+            background: radial-gradient(circle at top, #39305f, #1b1e2d 70%);
+            box-shadow: 0 0 70px #8467ff44;
+            animation: winCardAppear 0.7s cubic-bezier(.2, 1.5, .5, 1);
+        }
+
+        @keyframes winCardAppear {
+            from { opacity: 0; transform: scale(0.65) rotate(-5deg); }
+            to { opacity: 1; transform: scale(1) rotate(0); }
+        }
+
+        .win-stars {
+            font-size: 38px;
+            letter-spacing: 10px;
+            margin-bottom: 20px;
+            animation: starGlow 1.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes starGlow {
+            from { filter: brightness(0.8); }
+            to { filter: brightness(1.8); }
+        }
+
+        .win-card h2 {
+            margin: 0;
+            font-size: clamp(38px, 9vw, 58px);
+            letter-spacing: 5px;
+            background: linear-gradient(
+                90deg, #8b7cff, #388bff, #f05cae,
+                #ff9c42, #45cf91, #8b7cff
+            );
+            background-size: 300% auto;
+            color: transparent;
+            background-clip: text;
+            animation: rainbowText 3s linear infinite;
+        }
+
+        @keyframes rainbowText {
+            to { background-position: 300% center; }
+        }
+
+        .win-card p {
+            color: #b7bad0;
+            line-height: 1.6;
+            margin: 18px 0 25px;
+        }
+
+        .win-card button,
+        .death-card button {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 10px;
+            background: #806bff;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .win-card button:hover,
+        .death-card button:hover {
+            background: #9685ff;
+        }
+
+        /* Death */
+
+        .board.death-shake { animation: deathShake 0.45s ease-in-out; }
+
+        @keyframes deathShake {
+            0%, 100% { transform: translateX(0); filter: brightness(1); }
+            15% { transform: translateX(-9px); filter: brightness(1.7); }
+            30% { transform: translateX(9px); }
+            45% { transform: translateX(-7px); }
+            60% { transform: translateX(7px); filter: brightness(0.7); }
+            75% { transform: translateX(-3px); }
+        }
+
+        .death-card {
+            width: 100%;
+            max-width: 440px;
+            padding: 45px 30px;
+            text-align: center;
+            border-radius: 22px;
+            background: #1b1e2d;
+            animation: deathCardAppear 0.65s cubic-bezier(.2, 1.5, .5, 1);
+        }
+
+        @keyframes deathCardAppear {
+            from { opacity: 0; transform: scale(0.65) rotate(5deg); }
+            to { opacity: 1; transform: scale(1) rotate(0); }
+        }
+
+        .death-card h2 {
+            margin: 0;
+            font-size: clamp(38px, 9vw, 58px);
+            letter-spacing: 5px;
+        }
+
+        .death-card p {
+            color: #b7bad0;
+            margin: 18px 0 25px;
+        }
+
+        .death-symbol {
+            font-size: 42px;
+            margin-bottom: 18px;
+        }
+
+        .death-card.orange-death {
+            border: 1px solid #ff9c42;
+            box-shadow: 0 0 70px #ff9c4244;
+        }
+
+        .orange-death h2,
+        .orange-death .death-symbol { color: #ff9c42; }
+
+        .death-card.yellow-death {
+            border: 1px solid #f5d742;
+            box-shadow: 0 0 70px #f5d74244;
+        }
+
+        .yellow-death h2,
+        .yellow-death .death-symbol { color: #f5d742; }
+
+        .death-card.red-death {
+            border: 1px solid #ed4545;
+            box-shadow: 0 0 70px #ed454544;
+        }
+
+        .red-death h2,
+        .red-death .death-symbol { color: #ed4545; }
+
+        /* Green minigame */
+
+        .minigame-card {
+            width: 100%;
+            max-width: 620px;
+            padding: 25px;
+            border-radius: 20px;
+            border: 1px solid #45cf9188;
+            background: #1b1e2d;
+            box-shadow: 0 0 60px #45cf9122;
+            text-align: center;
+        }
+
+        .minigame-card h2 {
+            color: #45cf91;
+            letter-spacing: 3px;
+            margin: 0 0 8px;
+        }
+
+        .minigame-card p {
+            color: #aab0c8;
+            margin: 8px 0 18px;
+        }
+
+        .minigame-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            color: #aab0c8;
+            font-weight: bold;
+        }
+
+        #minigame-canvas {
+            display: block;
+            width: 100%;
+            max-width: 520px;
+            height: auto;
+            margin: 0 auto;
+            border: 2px solid #45cf91;
+            border-radius: 8px;
+            background: #08090d;
+            touch-action: none;
+        }
+
+        .minigame-controls {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 18px;
+        }
+
+        .minigame-controls button {
+            width: 100px;
+            height: 55px;
+            border: 1px solid #45cf91;
+            border-radius: 12px;
+            background: #25293b;
+            color: white;
+            font-size: 25px;
+            font-weight: bold;
+            touch-action: manipulation;
+        }
+
+        .minigame-controls button:active {
+            background: #45cf91;
+            color: #10121c;
+        }
+
+        [hidden] { display: none !important; }
+
+        @media (max-width: 700px) {
+            body { padding: 20px 10px; }
+
+            .game-layout { grid-template-columns: 1fr; }
+
+            .side-panel {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .instructions,
+            .game-message { grid-column: span 2; }
+
+            .board-viewport {
+                overflow-x: auto;
+                overflow-y: auto;
+                max-height: 60vh;
+            }
+
+            .board {
+                min-width: 580px;
+            }
+
+            .panel { padding: 14px; }
+
+            h1 { font-size: 26px; }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="game-container">
+
+        <header>
+            <div>
+                <h1>COLOR <span>PUZZLE</span></h1>
+                <p class="subtitle">Think in color. Move with purpose.</p>
+            </div>
+        </header>
+
+        <div class="game-layout">
+
+            <section class="panel">
+                <div class="board-viewport">
+                    <div class="board" id="board"></div>
+                </div>
+            </section>
+
+            <aside class="side-panel">
+
+                <div class="panel">
+                    <div class="stat">
+                        <div class="stat-label">Deaths</div>
+                        <div class="stat-value" id="deaths">0</div>
+                    </div>
+
+                    <br>
+
+                    <div class="stat">
+                        <div class="stat-label">Moves</div>
+                        <div class="stat-value" id="moves">0</div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>How to Play</h3>
+
+                    <p class="instructions">
+                        Navigate the colorful board, discover special
+                        tiles, avoid hazards, and find your way to victory.
+                        Use the arrow keys or tap an adjacent tile.
+                    </p>
+
+                    <div
+                        id="game-message"
+                        class="game-message neutral-message"
+                        role="status"
+                        aria-live="polite"
+                        hidden>
+                    </div>
+
+                    <label class="board-size-label" for="board-size">
+                        Board height
+                    </label>
+
+                    <input
+                        class="board-size-input"
+                        type="number"
+                        id="board-size"
+                        min="1"
+                        step="1"
+                        value="20"
+                    >
+
+                    <button class="start-button" id="start-button">
+                        Start Game
+                    </button>
+                </div>
+
+            </aside>
+        </div>
+    </main>
+
+    <!-- Victory screen -->
+    <div class="win-overlay" id="win-overlay" hidden>
+        <div class="win-card">
+            <div class="win-stars">✦ ✧ ✦</div>
+            <h2>YOU WIN</h2>
+            <p>
+                You found your way through the colors.
+                Every move brought you here.
+            </p>
+            <button id="play-again-button">Play Again</button>
+        </div>
+    </div>
+
+    <!-- Death screen -->
+    <div class="death-overlay" id="death-overlay" hidden>
+        <div class="death-card" id="death-card">
+            <div class="death-symbol">✦</div>
+            <h2>YOU DIED</h2>
+            <p>Sometimes the colors win.</p>
+            <button id="death-retry-button">Try Again</button>
+        </div>
+    </div>
+
+    <!-- Green minigame -->
+    <div class="minigame-overlay" id="minigame-overlay" hidden>
+        <div class="minigame-card">
+            <h2>DODGE</h2>
+            <p>Survive for 10 seconds. Don't get hit.</p>
+
+            <div class="minigame-stats">
+                <span>TIME</span>
+                <span id="minigame-timer">10.0</span>
+            </div>
+
+            <canvas id="minigame-canvas" width="520" height="360"></canvas>
+
+            <div class="minigame-controls">
+                <button id="minigame-left" aria-label="Move left">←</button>
+                <button id="minigame-right" aria-label="Move right">→</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
