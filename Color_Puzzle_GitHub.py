@@ -648,7 +648,7 @@ while running:
 
         if event.type == pygame.MOUSEWHEEL:
             if num > 5:
-                offset += event.y * 20
+                offset += event.y * 50
             if offset < 0:
                 offset = 0
             if offset + 590 > (num + 2) * 79 and num > 5:
